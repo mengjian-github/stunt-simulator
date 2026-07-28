@@ -1,2 +1,33 @@
+# Stunt Simulator - Git Ignore File
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temporary and generated files
+*.tmp
+*.bak
+*.log
 __pycache__/
 *.py[cod]
+
+# Don't ignore specific files needed for site
+!robots.txt
+!sitemap.xml
+
+ref-pages/
+
+tools/
