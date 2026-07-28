@@ -14,9 +14,11 @@
         gameSlug = document.body.dataset.gameSlug || 'stunt-simulator';
         gameVariant = document.body.dataset.gameVariant || gameSlug;
         window.__moxiReviewProps = {
-            moxi_review: 'auto_optimization_20260710',
+            moxi_review: 'auto_optimization_20260728',
             viewport_bucket: getViewportBucket()
         };
+        normalizeDecorativeIcons();
+        prepareGameLauncher();
         initFullscreen();
         initSmoothScroll();
         initAnalytics();
@@ -26,6 +28,103 @@
         initScrollSpy();
         initEngagementTimeEvents();
         welcomeMessage();
+    }
+
+    function normalizeDecorativeIcons() {
+        document.querySelectorAll('.logo-icon').forEach(function(icon) {
+            icon.textContent = 'SS';
+            icon.setAttribute('aria-hidden', 'true');
+        });
+
+        const decorativePrefixes = ['🎮', '🗖', '🔄', '🏷️', '🏷', '🏠', '🎯'];
+        document.querySelectorAll('h2, h3, h4, .btn').forEach(function(element) {
+            const label = element.textContent.trim();
+            decorativePrefixes.some(function(prefix) {
+                if (label.startsWith(prefix)) {
+                    element.textContent = label.slice(prefix.length).trimStart();
+                    return true;
+                }
+                return false;
+            });
+        });
+    }
+
+    function prepareGameLauncher() {
+        const gameIframe = document.querySelector('.game-iframe');
+        const gameContainer = gameIframe?.closest('.game-container');
+        if (!gameIframe || !gameContainer) return;
+
+        const currentSrc = gameIframe.dataset.gameSrc || gameIframe.getAttribute('src');
+        if (currentSrc && currentSrc !== 'about:blank') {
+            gameIframe.dataset.gameSrc = currentSrc;
+            gameIframe.setAttribute('src', 'about:blank');
+        }
+
+        if (!document.getElementById('gameStatus')) {
+            const gameStatus = document.createElement('div');
+            gameStatus.className = 'game-status';
+            gameStatus.id = 'gameStatus';
+            gameStatus.setAttribute('role', 'status');
+            gameStatus.setAttribute('aria-live', 'polite');
+            setGameStatus(
+                gameStatus,
+                '',
+                'Ready to play ' + getGameTitle() + '.',
+                'Start once to load the game. A direct-play fallback stays available if the embed is blocked.',
+                [],
+                true
+            );
+
+            const startButton = document.createElement('button');
+            startButton.className = 'btn btn-tertiary game-start-btn';
+            startButton.id = 'startGameBtn';
+            startButton.type = 'button';
+            startButton.textContent = '▶ Start ' + getGameTitle();
+            gameStatus.insertBefore(startButton, gameStatus.querySelector('.game-progress'));
+            gameContainer.appendChild(gameStatus);
+        }
+    }
+
+    function getGameTitle() {
+        return document.querySelector('h1')?.textContent.trim().replace(/\s+(?:—|-|\|).*$/, '') || 'the game';
+    }
+
+    function setGameStatus(gameStatus, stateClass, title, message, links, includeProgress) {
+        gameStatus.className = 'game-status' + (stateClass ? ' ' + stateClass : '');
+        gameStatus.replaceChildren();
+
+        const strong = document.createElement('strong');
+        strong.textContent = title;
+        gameStatus.appendChild(strong);
+
+        const span = document.createElement('span');
+        span.textContent = message;
+        gameStatus.appendChild(span);
+
+        if (links.length) {
+            const actions = document.createElement('div');
+            actions.className = 'status-actions';
+            links.forEach(function(link) {
+                const anchor = document.createElement('a');
+                anchor.href = link.href;
+                anchor.textContent = link.label;
+                if (link.directPlay) {
+                    anchor.className = 'direct-play-link';
+                    anchor.target = '_blank';
+                    anchor.rel = 'noopener';
+                }
+                actions.appendChild(anchor);
+            });
+            gameStatus.appendChild(actions);
+        }
+
+        if (includeProgress) {
+            const progress = document.createElement('div');
+            progress.className = 'game-progress';
+            progress.setAttribute('aria-hidden', 'true');
+            progress.appendChild(document.createElement('span'));
+            gameStatus.appendChild(progress);
+        }
     }
 
     function initHeroPlayProxy() {
@@ -61,7 +160,7 @@
 
         if (!fullscreenBtn || !gameContainer) return;
 
-        fullscreenBtn.textContent = '🗖 Enter Fullscreen';
+        fullscreenBtn.textContent = 'Enter Fullscreen';
 
         fullscreenBtn.addEventListener('click', toggleFullscreen);
 
@@ -74,10 +173,10 @@
         function toggleFullscreen() {
             if (!isFullscreen()) {
                 requestFullscreen(gameContainer);
-                fullscreenBtn.textContent = '🗙 Exit Fullscreen';
+                fullscreenBtn.textContent = 'Exit Fullscreen';
             } else {
                 exitFullscreen();
-                fullscreenBtn.textContent = '🗖 Enter Fullscreen';
+                fullscreenBtn.textContent = 'Enter Fullscreen';
             }
 
             // Track fullscreen toggle
@@ -121,7 +220,7 @@
 
         function handleFullscreenChange() {
             if (!isFullscreen()) {
-                fullscreenBtn.textContent = '🗖 Enter Fullscreen';
+                fullscreenBtn.textContent = 'Enter Fullscreen';
             }
         }
     }
@@ -249,6 +348,7 @@
             let iframeLoaded = false;
             let playStarted = false;
             const timeoutMs = 12000;
+            const directPlayUrl = window.STUNT_GAME_CONFIG?.directPlayUrl || gameIframe.dataset.gameSrc || gameIframe.getAttribute('src');
 
             if (startGameBtn) {
                 startGameBtn.addEventListener('click', function() {
@@ -260,9 +360,21 @@
                         gameIframe.setAttribute('src', src);
                     }
                     if (gameStatus) {
-                        gameStatus.classList.remove('is-error', 'is-loaded');
-                        gameStatus.classList.add('is-loading');
-                        gameStatus.innerHTML = '<strong>Loading the Stunt Simulator player…</strong><span>If WebGL or the school network blocks the embed, use a fallback below instead of staring at an error screen.</span><div class="status-actions"><a href="#loading-checklist">Loading checklist</a><a class="direct-play-link" href="https://unblocked-games.s3.amazonaws.com/games/2021/unity3/stunt-simulator-2/index.html" target="_blank" rel="noopener">Direct play</a></div><div class="game-progress" aria-hidden="true"><span></span></div>';
+                        const loadingLinks = [];
+                        if (document.getElementById('loading-checklist')) {
+                            loadingLinks.push({ label: 'Loading checklist', href: '#loading-checklist' });
+                        }
+                        if (directPlayUrl) {
+                            loadingLinks.push({ label: 'Direct play', href: directPlayUrl, directPlay: true });
+                        }
+                        setGameStatus(
+                            gameStatus,
+                            'is-loading',
+                            'Loading ' + getGameTitle() + '…',
+                            'The player frame is starting. If it stalls, use Direct Play instead of repeatedly refreshing.',
+                            loadingLinks,
+                            true
+                        );
                     }
                     trackEvent('play_start', {
                         event_category: 'game',
@@ -288,9 +400,18 @@
                 if (!playStarted) return;
                 iframeLoaded = true;
                 if (gameStatus) {
-                    gameStatus.classList.remove('is-loading', 'is-error');
-                    gameStatus.classList.add('is-loaded');
-                    gameStatus.innerHTML = '<strong>Player frame loaded.</strong><span>If the Unity/WebGL screen inside the frame still reports a compatibility error, use Try Direct Play or the fallback cards.</span><div class="status-actions"><a href="#controls">Controls</a><a href="#fallbacks">Fallbacks</a></div>';
+                    const loadedLinks = [];
+                    if (document.getElementById('controls')) loadedLinks.push({ label: 'Controls', href: '#controls' });
+                    if (document.getElementById('fallbacks')) loadedLinks.push({ label: 'Fallbacks', href: '#fallbacks' });
+                    if (directPlayUrl) loadedLinks.push({ label: 'Direct play', href: directPlayUrl, directPlay: true });
+                    setGameStatus(
+                        gameStatus,
+                        'is-loaded',
+                        'Player frame loaded.',
+                        'Click inside the game to begin. If the frame shows a compatibility error, use Direct Play.',
+                        loadedLinks,
+                        false
+                    );
                 }
                 trackEvent('iframe_loaded', {
                     event_category: 'game',
@@ -338,22 +459,22 @@
             });
         }
 
-        document.querySelectorAll('.direct-play-link').forEach(function(link) {
-            link.addEventListener('click', function() {
-                trackEvent('direct_play_click', {
-                    event_category: 'game_fallback',
-                    event_label: gameSlug,
-                    variant: gameVariant,
-                    destination: this.getAttribute('href') || ''
-                });
-                trackEvent('conversion_goal', {
-                    event_category: 'game',
-                    event_label: gameSlug,
-                    variant: gameVariant,
-                    goal_type: 'direct_play_fallback',
-                    destination: this.getAttribute('href') || '',
-                    value: 1
-                });
+        document.addEventListener('click', function(event) {
+            const link = event.target.closest('.direct-play-link');
+            if (!link) return;
+            trackEvent('direct_play_click', {
+                event_category: 'game_fallback',
+                event_label: gameSlug,
+                variant: gameVariant,
+                destination: link.getAttribute('href') || ''
+            });
+            trackEvent('conversion_goal', {
+                event_category: 'game',
+                event_label: gameSlug,
+                variant: gameVariant,
+                goal_type: 'direct_play_fallback',
+                destination: link.getAttribute('href') || '',
+                value: 1
             });
         });
 
@@ -455,9 +576,19 @@
 
         function showGameFallback(reason, message) {
             if (gameStatus) {
-                gameStatus.classList.remove('is-loading', 'is-loaded');
-                gameStatus.classList.add('is-error');
-                gameStatus.innerHTML = '<strong>Having trouble loading Stunt Simulator?</strong><span>' + message + '</span><div class="status-actions"><a class="direct-play-link" href="https://unblocked-games.s3.amazonaws.com/games/2021/unity3/stunt-simulator-2/index.html" target="_blank" rel="noopener">Direct play</a><a href="/games/stunt-simulator">Classic</a><a href="/games/madalin-stunt-cars-2">Multiplayer</a><a href="#webgl-help">WebGL help</a></div>';
+                const fallbackLinks = [];
+                if (directPlayUrl) fallbackLinks.push({ label: 'Direct play', href: directPlayUrl, directPlay: true });
+                fallbackLinks.push({ label: 'Main player', href: '/' });
+                if (gameSlug !== 'stunt-simulator') fallbackLinks.push({ label: 'Classic', href: '/games/stunt-simulator' });
+                if (document.getElementById('webgl-help')) fallbackLinks.push({ label: 'WebGL help', href: '#webgl-help' });
+                setGameStatus(
+                    gameStatus,
+                    'is-error',
+                    'Having trouble loading ' + getGameTitle() + '?',
+                    message,
+                    fallbackLinks,
+                    false
+                );
             }
             trackEvent('fallback_options_revealed', {
                 event_category: 'game_fallback',

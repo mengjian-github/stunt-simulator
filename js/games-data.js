@@ -148,7 +148,7 @@ const GAMES_DATA = {
     "stunt-paradise": {
         "title": "Stunt Paradise",
         "slug": "stunt-paradise",
-        "description": "Escape to Stunt Paradise, explore an island of ramps, caverns, and volcano loops, swap cars instantly, and master combo chains while chasing collectibles.",
+        "description": "Play Stunt Paradise free online, launch from ramps, land flips, and break through explosive obstacles in a physics-based stunt driving challenge.",
         "iframe": "https://games.crazygames.com/en_US/stunt-paradise/index.html",
         "image": "https://imgs.crazygames.com/stunt-paradise_16x9/20250306034851/stunt-paradise_16x9-cover?metadata=none&quality=75&width=400",
         "category": "stunt",
